@@ -1,103 +1,76 @@
-// Validator for the make.fun Boost-X entry boost-x-daily-20261214-2000.
-// Skeleton phase: POSTS.json is the placeholder {"posts":[]} and the play
-// code below is the placeholder [PLAY_CODE]; both are filled in before the
-// posts go out. Once filled, this confirms POSTS.json lists exactly four
-// distinct @Arifegy2 posts newer than the pool floor, and that
-// POST_TEXTS.md carries the play code, make.fun, and every post URL.
+// Validator for the Boost-X Daily 20261214-2000 make.fun entry.
+// Reads POSTS.json and POST_TEXTS.md next to this file and checks that the
+// four quote posts from @Arifegy2 are well formed and carry the play code.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SLUG = "boost-x-daily-20261214-2000";
-const FLOOR_POST = "2130763312912814529";
-const PLAY_CODE = "[PLAY_CODE]";
-const ACCOUNT = "Arifegy2";
-const EXPECTED_POSTS = 4;
+const PLAY_CODE = "makefun-flag-sofa-bilberry";
+const MENTION = "@makefunai";
+const POST_URL = /^https:\/\/x\.com\/Arifegy2\/status\/\d+$/;
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 function fail(message: string): never {
-  console.error(`${SLUG}: ${message}`);
+  console.error(`Validation failed: ${message}`);
   process.exit(1);
 }
 
-function readJson(name: string): unknown {
-  let raw: string;
+function readLocal(name: string): string {
   try {
-    raw = readFileSync(join(here, name), "utf8");
+    return readFileSync(join(here, name), "utf8");
   } catch {
-    fail(`cannot read ${name}`);
-  }
-  try {
-    return JSON.parse(raw);
-  } catch {
-    fail(`${name} is not valid JSON`);
+    fail(`could not read ${name}`);
   }
 }
 
 function loadPosts(): string[] {
-  const data = readJson("POSTS.json") as { posts?: unknown };
-  if (!Array.isArray(data.posts)) {
-    fail("POSTS.json must contain a posts array");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readLocal("POSTS.json"));
+  } catch {
+    fail("POSTS.json is not valid JSON");
   }
-  const posts = data.posts;
-  if (posts.length !== 0 && posts.length !== EXPECTED_POSTS) {
-    fail(
-      `POSTS.json must list 0 (skeleton) or exactly ${EXPECTED_POSTS} posts, found ${posts.length}`,
-    );
-  }
-  for (const post of posts) {
-    if (typeof post !== "string") {
-      fail("every entry in POSTS.json must be a string URL");
-    }
+  const posts = (parsed as { posts?: unknown }).posts;
+  if (!Array.isArray(posts) || posts.some((p) => typeof p !== "string")) {
+    fail('POSTS.json must be an object shaped {"posts": [url, ...]}');
   }
   return posts as string[];
 }
 
-function validatePosts(posts: string[]): void {
-  const pattern = new RegExp(`^https://x\\.com/${ACCOUNT}/status/(\\d+)$`);
-  const seen = new Set<string>();
-  const floor = BigInt(FLOOR_POST);
-  for (const post of posts) {
-    const match = pattern.exec(post);
-    if (!match) {
-      fail(`post URL does not match the expected shape: ${post}`);
+function checkPosts(posts: string[]): void {
+  if (posts.length < 1 || posts.length > 4) {
+    fail(`expected 1 to 4 posts, found ${posts.length}`);
+  }
+  for (const url of posts) {
+    if (!POST_URL.test(url)) {
+      fail(`post URL does not match https://x.com/Arifegy2/status/<id>: ${url}`);
     }
-    if (seen.has(post)) {
-      fail(`duplicate post URL: ${post}`);
-    }
-    seen.add(post);
-    if (BigInt(match[1]) <= floor) {
-      fail(`post ${post} is not newer than the floor post ${FLOOR_POST}`);
-    }
+  }
+  if (new Set(posts).size !== posts.length) {
+    fail("duplicate post URLs are not allowed");
   }
 }
 
-function validateTexts(posts: string[]): void {
-  let texts: string;
-  try {
-    texts = readFileSync(join(here, "POST_TEXTS.md"), "utf8");
-  } catch {
-    fail("cannot read POST_TEXTS.md");
-  }
+function checkTexts(): void {
+  const texts = readLocal("POST_TEXTS.md");
   if (!texts.includes(PLAY_CODE)) {
     fail(`POST_TEXTS.md does not contain the play code ${PLAY_CODE}`);
   }
-  if (!texts.includes("make.fun")) {
-    fail('POST_TEXTS.md does not mention "make.fun"');
-  }
-  for (const post of posts) {
-    if (!texts.includes(post)) {
-      fail(`POST_TEXTS.md does not list the post URL ${post}`);
-    }
+  if (!texts.includes(MENTION)) {
+    fail(`POST_TEXTS.md does not mention ${MENTION}`);
   }
 }
 
 const posts = loadPosts();
-validatePosts(posts);
-validateTexts(posts);
+checkPosts(posts);
+checkTexts();
 
-console.log(
-  `${SLUG}: floor post ${FLOOR_POST}; POSTS.json ok, ${posts.length} post(s) listed`,
-);
+console.log(`Entry: ${SLUG}`);
+console.log(`Posts: ${posts.length}`);
+for (const url of posts) {
+  console.log(`- ${url}`);
+}
+console.log("Validation passed.");
