@@ -54,7 +54,7 @@ function checkPosts(posts: string[]): void {
   }
 }
 
-function checkTexts(): void {
+function checkTexts(posts: string[]): void {
   const texts = readLocal("POST_TEXTS.md");
   if (!texts.includes(PLAY_CODE)) {
     fail(`POST_TEXTS.md does not contain the play code ${PLAY_CODE}`);
@@ -62,11 +62,18 @@ function checkTexts(): void {
   if (!texts.includes(MENTION)) {
     fail(`POST_TEXTS.md does not mention ${MENTION}`);
   }
+  // Every URL declared in POSTS.json must also be documented in
+  // POST_TEXTS.md, so the two files can never drift apart silently.
+  for (const url of posts) {
+    if (!texts.includes(url)) {
+      fail(`POST_TEXTS.md does not contain the post URL from POSTS.json: ${url}`);
+    }
+  }
 }
 
 const posts = loadPosts();
 checkPosts(posts);
-checkTexts();
+checkTexts(posts);
 
 console.log(`Entry: ${SLUG}`);
 console.log(`Posts: ${posts.length}`);
